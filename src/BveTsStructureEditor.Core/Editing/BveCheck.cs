@@ -54,6 +54,14 @@ public static class BveCheck
                 if (tex.Any(c => c > 0x7E))
                     issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャのパスに日本語などの文字があります（環境によって読めないことがあります）: {tex}", m));
 
+                // BVE は X ファイルと別のフォルダーにあるテクスチャを正常に読めない（2026-12-14 実機で確認）。
+                // 相対パスにフォルダーが含まれていれば別フォルダー。絶対パスはモデルのフォルダーと比べる。
+                bool otherFolder = rooted
+                    ? dir != null && !string.Equals(Path.GetDirectoryName(rel), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)
+                    : rel.Contains(Path.DirectorySeparatorChar);
+                if (otherFolder)
+                    issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャが X ファイルと別のフォルダーにあります（BVE では正常に読めません。テクスチャを X ファイルと同じフォルダーに置いてください）: {tex}", m));
+
                 if (!rooted && dir == null)
                 {
                     issues.Add(new CheckIssue(CheckSeverity.Info, $"未保存のため、テクスチャの場所を確認できません: {tex}", m));
