@@ -26,11 +26,13 @@ public static class XTextWriter
     public static string Write(XScene scene, XWriteOptions? options = null)
     {
         options ??= new XWriteOptions();
-        var fmt = "0." + new string('#', Math.Clamp(options.Precision, 1, 9));
+        // 小数点以下は最低 1 桁まで必ず出す。整数値が "0" や "1" の形になると、
+        // BVE の読み込みが FLOAT として読めずファイル全体を読めなくなる（2026-12-14 実機で確認）。
+        var fmt = "0.0" + new string('#', Math.Clamp(options.Precision, 1, 9) - 1);
         string F(float v)
         {
             var s = v.ToString(fmt, CultureInfo.InvariantCulture);
-            return s == "-0" ? "0" : s;
+            return s == "-0.0" ? "0.0" : s;
         }
 
         var sb = new StringBuilder();
