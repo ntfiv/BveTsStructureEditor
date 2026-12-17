@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using System.Text.RegularExpressions;
 using BveTsStructureEditor.Core.Editing;
 using BveTsStructureEditor.Core.Format;
 using BveTsStructureEditor.Core.Model;
@@ -36,6 +37,36 @@ public class FormatTests
                 Assert.True(Vector4.Distance(e.Materials[i].FaceColor, a.Materials[i].FaceColor) < eps);
             }
         }
+    }
+
+    /// <summary>
+    /// FLOAT の欄は必ず小数点以下を 1 桁以上書くこと。整数値が "1" の形になると BVE の読み込みが
+    /// FLOAT として読めず、ファイル全体を読めなくなる（2026-12-14 実機で確認）。
+    /// 自前のリーダーは "1" も "1.0" も読めるので、往復テストではこの不具合を見つけられない。
+    /// </summary>
+    [Fact]
+    public void Text_Writes_Float_Fields_With_Decimal_Point()
+    {
+        var scene = new XScene();
+        var box = Primitives.Box(2, 2, 2);                       // 座標が全部整数になる大きさ
+        box.Materials[0].FaceColor = new Vector4(1, 1, 1, 1);
+        box.Materials[0].Texture = "tex.png";
+        box.VertexColors.AddRange(box.Positions.Select(_ => new Vector4(1, 1, 1, 1)));
+        scene.Meshes.Add(box);
+
+        var text = XTextWriter.Write(scene).Replace("\r\n", "\n");
+
+        // 数値が 2 つ以上 ";" で並ぶ行＝FLOAT の欄（頂点・法線・UV・色）。小数点なしの行が 1 つでもあれば不合格。
+        Assert.DoesNotMatch(new Regex(@"^\s*-?\d+;(?:-?\d+;)+", RegexOptions.Multiline), text);
+        Assert.Contains("-1.0;0.0;-1.0;", text);                  // 頂点
+        Assert.Contains("1.0;1.0;1.0;1.0;;", text);               // faceColor
+        Assert.Contains("0.0;\n", text);                          // power
+
+        // 個数や番号は DWORD なので整数のまま（"24.0;" のようにしてはいけない）
+        Assert.Contains("\n 24;\n", text);
+        Assert.Contains("4;0,1,2,3;", text);
+
+        Assert.Empty(XFile.LoadText(text).Warnings);
     }
 
     [Fact]
