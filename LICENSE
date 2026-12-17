@@ -1,0 +1,43 @@
+BveTs Structure Editor
+Copyright (c) 2026 NT/fiv
+
+これはオープンソースライセンスではありません。
+This is NOT an open source license.
+
+本ソフトはフリーソフト（無料）ですが、著作権は作者 NT/fiv が保有します。
+利用条件の全文は dist/利用規約.txt を参照してください。本ファイルはその要約です。
+内容が食い違う場合は dist/利用規約.txt を優先します。
+
+できること
+  ・個人・団体、営利・非営利を問わず、無料で使用できます。
+  ・本ソフトで作成・編集したデータ（.x / .pmx / .bvex / 画像など）の権利は、
+    作成した方に帰属します。公開・配布・販売するときに、本ソフトの名前や
+    作者を表記する必要はありません。
+  ・ソースコードを読むこと、参考にして別のソフトを作ることは自由です。
+  ・ご自身の環境で使うために改変することは自由です。
+
+できないこと
+  ・本ソフトの配布ファイルやソースコードの再配布・転載。
+    紹介するときは配布ページへのリンクをお願いします（リンクは自由）。
+    配布ページ: https://github.com/ntfiv/BveTsStructureEditor
+  ・改変したもの（本ソフトを元にしたソフトを含む）の配布。
+  ・本ソフトを自作と偽ること。
+
+免責
+  本ソフトは現状のまま提供され、動作や結果について一切の保証はありません。
+  本ソフトの使用または使用できなかったことによって生じたいかなる損害
+  （データの消失・破損を含む）についても、作者は責任を負いません。
+
+外部ライブラリの著作権はそれぞれの著作者に帰属します
+（dist/THIRD-PARTY-NOTICES.txt を参照）。
+
+---
+
+Summary in English (the Japanese text above and dist/利用規約.txt govern):
+
+Free of charge for anyone, personal or commercial. You may read the source,
+use it as a reference for your own software, and modify it for your own use.
+You may NOT redistribute this software or its source code, and you may NOT
+distribute modified versions or derived software. Data you create with this
+software is yours, with no attribution required. Provided "as is", without
+warranty of any kind; the author is not liable for any damages.

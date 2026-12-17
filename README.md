@@ -9,7 +9,7 @@ BVE Trainsim 用の DirectX `.x` ファイルを作ったり直したりする�
 - **ダウンロード:** [Releases](https://github.com/ntfiv/BveTsStructureEditor/releases) から `BveTsStructureEditor-<バージョン>.zip` を取得し、展開して `BveTsStructureEditor.exe` を起動。
 - **動作環境:** Windows 10 / 11（64 bit）と [.NET 10 デスクトップ ランタイム（x64）](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0)。
 - **使い方:** 同梱の `manual.html`（[docs/manual.html](docs/manual.html)。アプリの「ヘルプ → 説明書を開く」/ F1 でも開く）。
-- **利用規約:** フリーソフト。[dist/利用規約.txt](dist/利用規約.txt) を読んでから使ってください（再配布・改変版の配布は不可）。
+- **利用規約:** フリーソフト。[dist/利用規約.txt](dist/利用規約.txt) を読んでから使ってください（再配布・改変版の配布は不可。要約は [LICENSE](LICENSE)）。
 - **不具合・要望:** [Issues](https://github.com/ntfiv/BveTsStructureEditor/issues) へ。
 
 以下は開発用の説明。
