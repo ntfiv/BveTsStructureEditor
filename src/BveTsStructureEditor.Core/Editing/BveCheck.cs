@@ -7,11 +7,14 @@ namespace BveTsStructureEditor.Core.Editing;
 public enum CheckSeverity { Error, Warning, Info }
 
 /// <summary>「直す」ボタンでできること。</summary>
-public enum CheckFix { None, RemoveUnusedVertices, RemoveUnusedMaterials, DeleteFaces, TriangulateFaces }
+public enum CheckFix { None, RemoveUnusedVertices, RemoveUnusedMaterials, DeleteFaces, TriangulateFaces, CopyTextureNextToModel }
 
-/// <summary>見つかった問題 1 件。<see cref="Mesh"/> と <see cref="Faces"/>/<see cref="Vertices"/> で該当箇所を選べる。</summary>
+/// <summary>
+/// 見つかった問題 1 件。<see cref="Mesh"/> と <see cref="Faces"/>/<see cref="Vertices"/> で該当箇所を選べる。
+/// <see cref="Texture"/> はテクスチャについての問題のときだけ入る（「直す」で使う）。
+/// </summary>
 public sealed record CheckIssue(CheckSeverity Severity, string Message, int Mesh = -1,
-    int[]? Faces = null, int[]? Vertices = null, CheckFix Fix = CheckFix.None)
+    int[]? Faces = null, int[]? Vertices = null, CheckFix Fix = CheckFix.None, string? Texture = null)
 {
     public string SeverityLabel => Severity switch
     {
@@ -54,22 +57,27 @@ public static class BveCheck
                 if (tex.Any(c => c > 0x7E))
                     issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャのパスに日本語などの文字があります（環境によって読めないことがあります）: {tex}", m));
 
+                // 置き場所が分かるなら絶対パスにしておく（未保存で相対パスのときだけ分からない）
+                string? full = rooted ? Path.GetFullPath(rel)
+                    : dir != null ? Path.GetFullPath(Path.Combine(dir, rel)) : null;
+
                 // BVE は X ファイルと別のフォルダーにあるテクスチャを正常に読めない（2026-12-14 実機で確認）。
                 // 保存先が分かっていればフォルダー同士を比べる（末尾の区切り文字や ".\" で誤判定しないよう、
                 // いったん絶対パスにしてから比べる）。未保存のときは相対パスの形だけで見る。
                 bool otherFolder = dir != null
-                    ? Path.GetDirectoryName(rooted ? rel : Path.GetFullPath(Path.Combine(dir, rel))) is { } texDir
-                      && !SameFolder(texDir, dir)
+                    ? Path.GetDirectoryName(full!) is { } texDir && !SameFolder(texDir, dir)
                     : !rooted && Path.GetDirectoryName(rel) is { Length: > 0 } relDir && relDir != ".";
                 if (otherFolder)
-                    issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャが X ファイルと別のフォルダーにあります（BVE では正常に読めません。テクスチャを X ファイルと同じフォルダーに置いてください）: {tex}", m));
+                    issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャが X ファイルと別のフォルダーにあります（BVE では正常に読めません。テクスチャを X ファイルと同じフォルダーに置いてください）: {tex}", m,
+                        // 画像があるなら「直す」でこのフォルダーへコピーできる
+                        Fix: dir != null && File.Exists(full) ? CheckFix.CopyTextureNextToModel : CheckFix.None,
+                        Texture: tex));
 
                 if (!rooted && dir == null)
                 {
                     issues.Add(new CheckIssue(CheckSeverity.Info, $"未保存のため、テクスチャの場所を確認できません: {tex}", m));
                     continue;
                 }
-                var full = rooted ? rel : Path.GetFullPath(Path.Combine(dir!, rel));
                 if (!File.Exists(full))
                 {
                     issues.Add(new CheckIssue(CheckSeverity.Error, $"テクスチャが見つかりません: {tex}", m));
@@ -167,9 +175,16 @@ public static class BveCheck
         return true;
     }
 
-    /// <summary>問題に付いた修正を行う。</summary>
-    public static string Fix(XScene scene, CheckIssue issue)
+    /// <summary>
+    /// 問題に付いた修正を行う。<paramref name="modelDirectory"/> は X ファイルの場所
+    /// （テクスチャのコピーに使う。未保存なら null）。
+    /// </summary>
+    public static string Fix(XScene scene, CheckIssue issue, string? modelDirectory = null)
     {
+        if (issue.Fix == CheckFix.CopyTextureNextToModel)
+            return issue.Texture is { } tex && modelDirectory != null
+                ? CopyTextureNextToModel(scene, modelDirectory, tex)
+                : "保存してから直してください";
         if (issue.Mesh < 0 || issue.Mesh >= scene.Meshes.Count) return "直せる対象がありません";
         var mesh = scene.Meshes[issue.Mesh];
         switch (issue.Fix)
@@ -198,5 +213,67 @@ public static class BveCheck
             default:
                 return "この項目は自動では直せません";
         }
+    }
+
+    /// <summary>
+    /// テクスチャを X ファイルと同じフォルダーにコピーし、その画像を使っているすべてのマテリアルの
+    /// パスをファイル名だけに書き換える（BVE は別のフォルダーのテクスチャを読めないため）。
+    /// 同じ名前で中身の違う画像が既にあるときは、何もせずに知らせる。
+    /// </summary>
+    public static string CopyTextureNextToModel(XScene scene, string directory, string texture)
+    {
+        var source = Resolve(directory, texture);
+        if (source == null || !File.Exists(source)) return $"テクスチャが見つかりません: {texture}";
+
+        var name = Path.GetFileName(source);
+        var destination = Path.Combine(Path.GetFullPath(directory), name);
+        bool copied = false;
+        if (!string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(destination))
+            {
+                if (!SameContent(source, destination))
+                    return $"同じ名前で中身の違う画像が X ファイルのフォルダーにあります。どちらかの名前を変えてください: {name}";
+            }
+            else
+            {
+                File.Copy(source, destination);
+                copied = true;
+            }
+        }
+
+        int changed = 0;
+        foreach (var mat in scene.Meshes.SelectMany(x => x.Materials))
+        {
+            if (string.IsNullOrEmpty(mat.Texture) || mat.Texture == name) continue;
+            if (string.Equals(Resolve(directory, mat.Texture), source, StringComparison.OrdinalIgnoreCase))
+            {
+                mat.Texture = name;
+                changed++;
+            }
+        }
+        return copied
+            ? $"{name} を X ファイルのフォルダーにコピーして、マテリアル {changed} 個のパスを直しました"
+            : $"マテリアル {changed} 個のパスを直しました（{name} は X ファイルのフォルダーに既にありました）";
+    }
+
+    /// <summary>テクスチャのパスを絶対パスにする。形がおかしくて解決できなければ null。</summary>
+    private static string? Resolve(string directory, string texture)
+    {
+        try
+        {
+            var rel = texture.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+            return Path.IsPathRooted(rel) ? Path.GetFullPath(rel) : Path.GetFullPath(Path.Combine(directory, rel));
+        }
+        catch (ArgumentException) { return null; }
+        catch (IOException) { return null; }
+    }
+
+    private static bool SameContent(string a, string b)
+    {
+        var fa = new FileInfo(a);
+        var fb = new FileInfo(b);
+        if (fa.Length != fb.Length) return false;
+        return File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
     }
 }

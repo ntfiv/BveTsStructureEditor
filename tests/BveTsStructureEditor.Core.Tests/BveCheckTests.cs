@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using BveTsStructureEditor.Core.Editing;
 using BveTsStructureEditor.Core.Imaging;
 using BveTsStructureEditor.Core.Model;
@@ -80,6 +80,79 @@ public class BveCheckTests
             Assert.DoesNotContain(issues, i => i.Message.Contains("別のフォルダー"));
         }
         finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    /// <summary>「直す」で、テクスチャを X ファイルの隣にコピーしてパスをファイル名だけにできること。</summary>
+    [Fact]
+    public void Fix_CopiesTextureNextToModel_AndRepointsEveryMaterial()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "bvecheck-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(root, "model");
+        Directory.CreateDirectory(Path.Combine(root, "tex"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root, "tex", "wall.png"), [1, 2, 3]);
+            var a = Primitives.Plane(1, 1, vertical: true);
+            a.Materials[0].Texture = @"..\tex\wall.png";
+            var b = Primitives.Plane(1, 1, vertical: true);
+            b.Materials[0].Texture = @"..\tex\wall.png";        // 別メッシュでも同じ画像なら一緒に直る
+            var scene = SceneOf(a);
+            scene.Meshes.Add(b);
+
+            var issue = Assert.Single(BveCheck.Run(scene, dir), i => i.Message.Contains("別のフォルダー"));
+            Assert.Equal(CheckFix.CopyTextureNextToModel, issue.Fix);
+
+            var message = BveCheck.Fix(scene, issue, dir);
+
+            Assert.Contains("wall.png", message);
+            Assert.True(File.Exists(Path.Combine(dir, "wall.png")));
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(dir, "wall.png")));
+            Assert.Equal("wall.png", a.Materials[0].Texture);
+            Assert.Equal("wall.png", b.Materials[0].Texture);
+            Assert.DoesNotContain(BveCheck.Run(scene, dir), i => i.Message.Contains("別のフォルダー"));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    /// <summary>同じ名前で中身の違う画像があるときは、上書きせずに知らせること。</summary>
+    [Fact]
+    public void Fix_DoesNotOverwriteDifferentImageWithSameName()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "bvecheck-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(root, "model");
+        Directory.CreateDirectory(Path.Combine(root, "tex"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root, "tex", "wall.png"), [1, 2, 3]);
+            File.WriteAllBytes(Path.Combine(dir, "wall.png"), [9, 9, 9]);
+            var mesh = Primitives.Plane(1, 1, vertical: true);
+            mesh.Materials[0].Texture = @"..\tex\wall.png";
+            var scene = SceneOf(mesh);
+
+            var message = BveCheck.CopyTextureNextToModel(scene, dir, @"..\tex\wall.png");
+
+            Assert.Contains("名前を変えて", message);
+            Assert.Equal([9, 9, 9], File.ReadAllBytes(Path.Combine(dir, "wall.png")));
+            Assert.Equal(@"..\tex\wall.png", mesh.Materials[0].Texture);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    /// <summary>未保存のうちは画像の場所が確かめられないので「直す」は出さないこと。</summary>
+    [Fact]
+    public void DoesNotOfferCopyFix_WhenNotSavedYet()
+    {
+        var mesh = Primitives.Plane(1, 1, vertical: true);
+        mesh.Materials[0].Texture = @"tex\wall.png";
+        var scene = SceneOf(mesh);
+
+        var issue = Assert.Single(BveCheck.Run(scene, null), i => i.Message.Contains("別のフォルダー"));
+
+        Assert.Equal(CheckFix.None, issue.Fix);
+        Assert.Equal("保存してから直してください",
+            BveCheck.Fix(scene, issue with { Fix = CheckFix.CopyTextureNextToModel }, null));
     }
 
     [Fact]

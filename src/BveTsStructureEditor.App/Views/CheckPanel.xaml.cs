@@ -97,6 +97,11 @@ public partial class CheckPanel : UserControl
     {
         if (_host == null || Current?.Issue is not { Fix: not CheckFix.None } issue) return;
         _host.Document.Selection.Clear();
-        _host.Run("チェック: " + issue.Message, s => BveCheck.Fix(s, issue));
+        // テクスチャのコピーは形を変えず、マテリアルのパスだけ変える
+        var dir = _host.Document.Directory;
+        var kind = issue.Fix == CheckFix.CopyTextureNextToModel
+            ? ChangeKind.Materials
+            : ChangeKind.Geometry | ChangeKind.Structure;
+        _host.Run("チェック: " + issue.Message, s => BveCheck.Fix(s, issue, dir), kind);
     }
 }
