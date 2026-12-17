@@ -55,10 +55,12 @@ public static class BveCheck
                     issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャのパスに日本語などの文字があります（環境によって読めないことがあります）: {tex}", m));
 
                 // BVE は X ファイルと別のフォルダーにあるテクスチャを正常に読めない（2026-12-14 実機で確認）。
-                // 相対パスにフォルダーが含まれていれば別フォルダー。絶対パスはモデルのフォルダーと比べる。
-                bool otherFolder = rooted
-                    ? dir != null && !string.Equals(Path.GetDirectoryName(rel), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)
-                    : rel.Contains(Path.DirectorySeparatorChar);
+                // 保存先が分かっていればフォルダー同士を比べる（末尾の区切り文字や ".\" で誤判定しないよう、
+                // いったん絶対パスにしてから比べる）。未保存のときは相対パスの形だけで見る。
+                bool otherFolder = dir != null
+                    ? Path.GetDirectoryName(rooted ? rel : Path.GetFullPath(Path.Combine(dir, rel))) is { } texDir
+                      && !SameFolder(texDir, dir)
+                    : !rooted && Path.GetDirectoryName(rel) is { Length: > 0 } relDir && relDir != ".";
                 if (otherFolder)
                     issues.Add(new CheckIssue(CheckSeverity.Warning, $"テクスチャが X ファイルと別のフォルダーにあります（BVE では正常に読めません。テクスチャを X ファイルと同じフォルダーに置いてください）: {tex}", m));
 
@@ -82,6 +84,12 @@ public static class BveCheck
                 }
             }
     }
+
+    /// <summary>同じフォルダーを指しているか。末尾の区切り文字や "." を含む書き方の違いは無視する。</summary>
+    private static bool SameFolder(string a, string b) => string.Equals(
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+        StringComparison.OrdinalIgnoreCase);
 
     private static void CheckMesh(XMesh mesh, int m, List<CheckIssue> issues)
     {

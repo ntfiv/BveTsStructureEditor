@@ -46,11 +46,38 @@ public class BveCheckTests
             var mesh = Primitives.Plane(1, 1, vertical: true);
             mesh.Materials[0].Texture = @"sub\tex.png";
             mesh.Materials.Add(new XMaterial { Texture = "tex.png" });
+            mesh.Materials.Add(new XMaterial { Texture = @"..\tex.png" });   // 保存先の外（別ツリーから持ってきたとき）
             mesh.Faces.Add(new XFace([0, 1, 2], 1));
             var issues = BveCheck.Run(SceneOf(mesh), dir);
 
             Assert.Contains(issues, i => i.Severity == CheckSeverity.Warning && i.Message.Contains("別のフォルダー") && i.Message.Contains(@"sub\tex.png"));
+            Assert.Contains(issues, i => i.Severity == CheckSeverity.Warning && i.Message.Contains("別のフォルダー") && i.Message.Contains(@"..\tex.png"));
             Assert.DoesNotContain(issues, i => i.Message.Contains("別のフォルダー") && i.Message.Contains(": tex.png"));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    /// <summary>同じフォルダーを指す書き方（".\" 付き・絶対パス・末尾に区切り文字のあるフォルダー）で誤検知しないこと。</summary>
+    [Theory]
+    [InlineData(@"tex.png", false)]
+    [InlineData(@".\tex.png", false)]
+    [InlineData(@"tex.png", true)]
+    [InlineData(@".\tex.png", true)]
+    [InlineData(null, false)]   // null は「保存先の絶対パス」の意味
+    [InlineData(null, true)]
+    public void DoesNotWarnForTextureInSameFolder(string? texture, bool directoryHasTrailingSeparator)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "bvecheck-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var image = Path.Combine(dir, "tex.png");
+            File.WriteAllBytes(image, []);
+            var mesh = Primitives.Plane(1, 1, vertical: true);
+            mesh.Materials[0].Texture = texture ?? image;
+            var issues = BveCheck.Run(SceneOf(mesh), directoryHasTrailingSeparator ? dir + Path.DirectorySeparatorChar : dir);
+
+            Assert.DoesNotContain(issues, i => i.Message.Contains("別のフォルダー"));
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
