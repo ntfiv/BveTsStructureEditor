@@ -23,7 +23,7 @@
 
   <!-- 配布時のバージョン。リリースごとにここを上げる -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>BveTs Structure Editor</Product>
     <Authors>NT/fiv</Authors>
     <Copyright>© 2026 NT/fiv</Copyright>
