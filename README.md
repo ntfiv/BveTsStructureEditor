@@ -2,6 +2,8 @@
 
 BVE Trainsim 用の DirectX `.x` ファイルを作ったり直したりするための Windows デスクトップアプリ（C# / .NET 10 / WPF）。
 
+> このアプリは Claude でどういったアプリが作れるのか、デモの一環で作ったものです。今後の更新は致命的な修正について以外はありません。参考にして別のアプリを作ることは自由に行っていただいて構いません。
+
 ## 使う方へ
 
 - **ダウンロード:** [Releases](https://github.com/ntfiv/BveTsStructureEditor/releases) から `BveTsStructureEditor-<バージョン>.zip` を取得し、展開して `BveTsStructureEditor.exe` を起動。
